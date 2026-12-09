@@ -15,7 +15,8 @@ WORKDIR /opt/yt-dlp-mcp
 COPY package.json package-lock.json tsconfig.json ./
 COPY src ./src
 # npm ci runs the package's 'prepare' script, which needs TypeScript sources.
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund \
+    && chmod -R a+rX /opt/yt-dlp-mcp
 
 EXPOSE 8770
 ENTRYPOINT ["supergateway"]

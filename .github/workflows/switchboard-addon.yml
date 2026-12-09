@@ -3,7 +3,7 @@ name: Switchboard add-on Docker acceptance
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feat/deployment-contract-r1.3]
 
 jobs:
   addon-docker:
@@ -11,36 +11,57 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Unit-test bounded subtitle catalog
         run: |
           npm ci --no-audit --no-fund
           node --experimental-vm-modules node_modules/jest/bin/jest.js src/__tests__/subtitle-format.test.ts --runInBand
-      - name: Create isolated test state and network
+      - name: Deploy native package
         run: |
-          mkdir -p .addon-test-state/downloads
+          umask 077
+          mkdir -m 700 "$RUNNER_TEMP/youtube-state"
           docker network create sb-addon-test
           {
             echo "HOST_UID=$(id -u)"
             echo "HOST_GID=$(id -g)"
-            echo "SWITCHBOARD_ADDON_STATE=$PWD/.addon-test-state"
-            echo "SWITCHBOARD_ADDON_DNS=addon-youtube"
-            echo "SWITCHBOARD_ADDONS_NETWORK=sb-addon-test"
-          } > .addon-test.env
-      - name: Validate Compose manifest
-        run: docker compose --env-file .addon-test.env -f compose.addon.yaml config --quiet
+            echo "SWITCHBOARD_ADDON_STATE_DIR=$RUNNER_TEMP/youtube-state"
+            echo "SWITCHBOARD_ADDON_INSTANCE_NAME=ytci"
+            echo "SWITCHBOARD_NETWORK=sb-addon-test"
+          } >> "$GITHUB_ENV"
       - name: Build and run actual adapter and MCP
-        run: docker compose --env-file .addon-test.env -p sb-addon-test -f compose.addon.yaml up -d --build --wait
+        run: ./install_addon.sh
       - name: Validate real MCP protocol and ten tools
         run: |
           docker run --rm --network sb-addon-test \
             --mount "type=bind,source=$PWD/packaging/switchboard/test_mcp.py,target=/test.py,readonly" \
             ghcr.io/astral-sh/uv:python3.12-trixie-slim \
-            uv run --no-project --with fastmcp==4.2.0 python /test.py http://addon-youtube:8770/mcp
+            uv run --no-project --with fastmcp==4.2.0 python /test.py http://ytci:8770/mcp
+      - name: Verify native redeploy retains downloads
+        run: |
+          printf 'retained\n' > "$SWITCHBOARD_ADDON_STATE_DIR/downloads/fixture"
+          ./install_addon.sh
+          test "$(cat "$SWITCHBOARD_ADDON_STATE_DIR/downloads/fixture")" = retained
       - name: Collect logs on failure
         if: failure()
-        run: docker compose --env-file .addon-test.env -p sb-addon-test -f compose.addon.yaml logs --tail=120
+        run: docker ps -aq --filter label=com.docker.compose.project=ytci | xargs -r -n1 docker logs --tail=120
       - name: Tear down disposable test
         if: always()
         run: |
-          docker compose --env-file .addon-test.env -p sb-addon-test -f compose.addon.yaml down --remove-orphans || true
+          docker ps -aq --filter label=com.docker.compose.project=ytci | xargs -r docker rm -f
           docker network rm sb-addon-test || true
+      - name: Standalone deployment and loopback MCP
+        run: |
+          export SWITCHBOARD_ADDON_INSTANCE_NAME=ytstandalone
+          export SWITCHBOARD_ADDON_STATE_DIR="$RUNNER_TEMP/youtube-standalone"
+          export SWITCHBOARD_NETWORK=ytstandalone-net
+          ./install_standalone.sh
+          docker run --rm --network host \
+            --mount "type=bind,source=$PWD/packaging/switchboard/test_mcp.py,target=/test.py,readonly" \
+            ghcr.io/astral-sh/uv:python3.12-trixie-slim \
+            uv run --no-project --with fastmcp==4.2.0 python /test.py http://127.0.0.1:8770/mcp
+      - name: Tear down standalone
+        if: always()
+        run: |
+          docker ps -aq --filter label=com.docker.compose.project=ytstandalone | xargs -r docker rm -f
+          docker network rm ytstandalone-net || true
