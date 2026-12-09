@@ -1,11 +1,11 @@
-# Private schema-v2 package for the existing yt-dlp MCP implementation.
-# Does NOT take over the production 'ytdlp' MCP source or old containers.
 services:
   youtube:
     build:
       context: .
       dockerfile: packaging/switchboard/Dockerfile
     user: "${HOST_UID:?}:${HOST_GID:?}"
+    labels:
+      com.switchboard.addon.state: "${SWITCHBOARD_ADDON_STATE_DIR:?State directory required}"
     init: true
     restart: unless-stopped
     command:
@@ -24,11 +24,15 @@ services:
       YTDLP_DOWNLOADS_DIR: /data/downloads
       YTDLP_IGNORE_CONFIG: "1"
     volumes:
-      - "${SWITCHBOARD_ADDON_STATE:?}/downloads:/data/downloads"
+      - type: bind
+        source: ${SWITCHBOARD_ADDON_STATE_DIR:?}/downloads
+        target: /data/downloads
+        bind:
+          create_host_path: false
     networks:
       addons:
         aliases:
-          - "${SWITCHBOARD_ADDON_DNS:?}"
+          - "${SWITCHBOARD_ADDON_INSTANCE_NAME:?}"
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,size=128m
@@ -49,4 +53,4 @@ services:
 networks:
   addons:
     external: true
-    name: "${SWITCHBOARD_ADDONS_NETWORK:?}"
+    name: "${SWITCHBOARD_NETWORK:?}"
