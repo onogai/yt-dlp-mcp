@@ -18,7 +18,7 @@ export function selectSubtitleLanguage(info: SubtitleMetadata): string {
   const automatic = Object.keys(info.automatic_captions ?? {}).filter(valid);
   const original = automatic.filter(code => code.endsWith("-orig"));
   const audioLanguage = info.formats?.find(format =>
-    format.language && /\\boriginal\\b/i.test(format.format_note ?? "")
+    format.language && /\boriginal\b/i.test(format.format_note ?? "")
   )?.language ?? info.language;
   const matching = (codes: string[]) => audioLanguage
     ? codes.find(code => code === audioLanguage || code === audioLanguage + "-orig")
