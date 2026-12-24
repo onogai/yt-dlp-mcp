@@ -74,6 +74,12 @@ const DownloadVideoSubtitlesInput = {
     .regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/, "Invalid language code format")
     .optional()
     .describe("Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required."),
+  startTime: z.string().regex(/^\d{2,}:\d{2}:\d{2}(\.\d{1,3})?$/).optional()
+    .describe("Include cues starting at or after HH:MM:SS[.ms]"),
+  endTime: z.string().regex(/^\d{2,}:\d{2}:\d{2}(\.\d{1,3})?$/).optional()
+    .describe("Include cues starting before HH:MM:SS[.ms] (exclusive)"),
+  offset: z.number().int().min(0).optional()
+    .describe("Cue offset within this time window; use nextOffset from the preceding page"),
 };
 
 const DownloadVideoInput = {
@@ -107,6 +113,12 @@ const DownloadTranscriptInput = {
     .regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/, "Invalid language code format")
     .optional()
     .describe("Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required."),
+  startTime: z.string().regex(/^\d{2,}:\d{2}:\d{2}(\.\d{1,3})?$/).optional()
+    .describe("Include cues starting at or after HH:MM:SS[.ms]"),
+  endTime: z.string().regex(/^\d{2,}:\d{2}:\d{2}(\.\d{1,3})?$/).optional()
+    .describe("Include cues starting before HH:MM:SS[.ms] (exclusive)"),
+  offset: z.number().int().min(0).optional()
+    .describe("Cue offset within this time window; use nextOffset from the preceding page"),
 };
 
 const GetVideoMetadataInput = {
@@ -364,12 +376,15 @@ This tool downloads subtitle files in WebVTT format, including both manually cre
 Args:
   - url (string): Full video URL
   - language (string, optional): Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required.
+  - startTime, endTime (optional): HH:MM:SS[.ms] window, excluding endTime
+  - offset (optional): Cue offset; use nextOffset from the preceding page
 
 Returns:
   Raw VTT subtitle content with:
   - Timestamp markers
   - Subtitle text segments
   - Formatting information
+  - Pagination NOTE: continue with nextOffset and the same URL, language and time window until hasMore is false.
 
 Use when: You need subtitle files with timestamps for video processing
 Don't use when: You want plain text transcript (use ytdlp_download_transcript instead)
@@ -386,9 +401,9 @@ Error Handling:
       openWorldHint: true
     }
   },
-  async ({ url, language }) =>
+  async ({ url, language, startTime, endTime, offset }) =>
     handleToolExecution(
-      () => downloadSubtitles(url, language || CONFIG.download.defaultSubtitleLanguage, CONFIG),
+      () => downloadSubtitles(url, language || CONFIG.download.defaultSubtitleLanguage, CONFIG, { startTime, endTime, offset }),
       "Error downloading subtitles"
     )
 );
@@ -484,6 +499,8 @@ This tool downloads subtitles and converts them to clean, readable text by remov
 Args:
   - url (string): Full video URL
   - language (string, optional): Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required.
+  - startTime, endTime (optional): HH:MM:SS[.ms] window, excluding endTime
+  - offset (optional): Cue offset; use nextOffset from the preceding page
 
 Returns:
   Plain text transcript with:
@@ -491,6 +508,7 @@ Returns:
   - No timestamps or technical markers
   - Cleaned HTML/formatting tags
   - Whitespace normalized
+  - Pagination footer: continue with nextOffset and the same URL, language and time window until hasMore is false.
 
 Use when: You need readable text content for analysis, summarization, or quotes
 Don't use when: You need timestamps (use ytdlp_download_video_subtitles) or audio file (use ytdlp_download_audio)
@@ -507,9 +525,9 @@ Error Handling:
       openWorldHint: true
     }
   },
-  async ({ url, language }) =>
+  async ({ url, language, startTime, endTime, offset }) =>
     handleToolExecution(
-      () => downloadTranscript(url, language || CONFIG.download.defaultSubtitleLanguage, CONFIG),
+      () => downloadTranscript(url, language || CONFIG.download.defaultSubtitleLanguage, CONFIG, { startTime, endTime, offset }),
       "Error downloading transcript"
     )
 );

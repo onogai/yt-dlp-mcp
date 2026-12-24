@@ -16,4 +16,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm test -- --runInBand src/__tests__/subtitle-format.test.ts src/__tests__/subtitle-language.test.ts
+      - run: npm test -- --runInBand src/__tests__/subtitle-format.test.ts src/__tests__/subtitle-language.test.ts src/__tests__/subtitle-pages.test.ts
