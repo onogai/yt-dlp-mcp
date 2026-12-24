@@ -71,9 +71,9 @@ const DownloadVideoSubtitlesInput = {
     .url("Must be a valid URL")
     .describe("URL of the video"),
   language: z.string()
-    .regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/, "Invalid language code format")
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/, "Invalid language code format")
     .optional()
-    .describe("Language code (e.g., 'en', 'zh-Hant', 'ja')"),
+    .describe("Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required."),
 };
 
 const DownloadVideoInput = {
@@ -104,9 +104,9 @@ const DownloadTranscriptInput = {
     .url("Must be a valid URL")
     .describe("URL of the video"),
   language: z.string()
-    .regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/, "Invalid language code format")
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/, "Invalid language code format")
     .optional()
-    .describe("Language code (e.g., 'en', 'zh-Hant', 'ja'). Defaults to 'en'"),
+    .describe("Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required."),
 };
 
 const GetVideoMetadataInput = {
@@ -363,7 +363,7 @@ This tool downloads subtitle files in WebVTT format, including both manually cre
 
 Args:
   - url (string): Full video URL
-  - language (string, optional): Language code (e.g., 'en', 'zh-Hant', 'ja'). Defaults to config setting (usually 'en'). Auto-generated subtitles are used if manual ones aren't available.
+  - language (string, optional): Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required.
 
 Returns:
   Raw VTT subtitle content with:
@@ -377,7 +377,7 @@ Don't use when: You want plain text transcript (use ytdlp_download_transcript in
 Error Handling:
   - "Invalid or unsupported URL format" for bad URLs
   - "No subtitle files found" if language is unavailable
-  - Use ytdlp_list_subtitle_languages first to check available options`,
+  - Use ytdlp_list_subtitle_languages to check options if a requested language is unavailable`,
     inputSchema: DownloadVideoSubtitlesInput,
     annotations: {
       readOnlyHint: true,
@@ -483,7 +483,7 @@ This tool downloads subtitles and converts them to clean, readable text by remov
 
 Args:
   - url (string): Full video URL
-  - language (string, optional): Language code (e.g., 'en', 'zh-Hant', 'ja'). Defaults to 'en'
+  - language (string, optional): Optional subtitle language code (e.g., 'en', 'zh-Hant', 'es-orig'). Defaults to original-language captions unless configured otherwise. Specify only when a particular language is required.
 
 Returns:
   Plain text transcript with:
@@ -498,7 +498,7 @@ Don't use when: You need timestamps (use ytdlp_download_video_subtitles) or audi
 Error Handling:
   - "Invalid or unsupported URL format" for bad URLs
   - "No subtitle files found for transcript generation" if language unavailable
-  - Use ytdlp_list_subtitle_languages to check options first`,
+  - Use ytdlp_list_subtitle_languages to check options if a requested language is unavailable`,
     inputSchema: DownloadTranscriptInput,
     annotations: {
       readOnlyHint: true,

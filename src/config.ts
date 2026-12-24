@@ -254,7 +254,7 @@ function validateConfig(config: Config): void {
   }
 
   // Validate default subtitle language
-  if (config.download.defaultSubtitleLanguage !== 'auto' && !/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/i.test(config.download.defaultSubtitleLanguage)) {
+  if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(config.download.defaultSubtitleLanguage)) {
     throw new Error('Invalid defaultSubtitleLanguage');
   }
 

@@ -254,7 +254,7 @@ List all available subtitle languages for a video
 <td>
 
 Download subtitles in VTT format with timestamps
-- **Parameters**: `url`, `language` (optional)
+- **Parameters**: `url`, `language` (optional; defaults to original-language captions unless configured otherwise)
 - **Returns**: Raw VTT subtitle content
 
 </td>
@@ -264,7 +264,7 @@ Download subtitles in VTT format with timestamps
 <td>
 
 Generate clean plain text transcript
-- **Parameters**: `url`, `language` (optional)
+- **Parameters**: `url`, `language` (optional; defaults to original-language captions unless configured otherwise)
 - **Returns**: Cleaned text without timestamps or formatting
 
 </td>
@@ -437,8 +437,8 @@ YTDLP_DOWNLOADS_DIR=/path/to/downloads
 # Default resolution (default: 720p)
 YTDLP_DEFAULT_RESOLUTION=1080p
 
-# Default subtitle language (default: en)
-YTDLP_DEFAULT_SUBTITLE_LANG=en
+# Default subtitle language (auto selects original-language captions; set a code to override)
+YTDLP_DEFAULT_SUBTITLE_LANG=auto
 
 # Allow URLs that resolve to localhost/private/link-local addresses (default: false)
 YTDLP_ALLOW_PRIVATE_URLS=false
