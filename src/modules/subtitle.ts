@@ -5,6 +5,50 @@ import type { Config } from '../config.js';
 import { getCookieArgs, getGlobalArgs } from '../config.js';
 import { _spawnPromise, validateUrl, assertPublicUrl, cleanSubtitleToTranscript } from "./utils.js";
 
+type SubtitleMetadata = {
+  language?: string;
+  formats?: Array<{ language?: string; format_note?: string }>;
+  subtitles?: Record<string, unknown[]>;
+  automatic_captions?: Record<string, unknown[]>;
+};
+
+export function selectSubtitleLanguage(info: SubtitleMetadata): string {
+  const valid = (code: string) => /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(code);
+  const manual = Object.keys(info.subtitles ?? {}).filter(valid);
+  const automatic = Object.keys(info.automatic_captions ?? {}).filter(valid);
+  const original = automatic.filter(code => code.endsWith("-orig"));
+  const audioLanguage = info.formats?.find(format =>
+    format.language && /\\boriginal\\b/i.test(format.format_note ?? "")
+  )?.language ?? info.language;
+  const matching = (codes: string[]) => audioLanguage
+    ? codes.find(code => code === audioLanguage || code === audioLanguage + "-orig")
+      ?? codes.find(code => code.split("-")[0] === audioLanguage.split("-")[0])
+    : undefined;
+  const selected = matching(original) ?? matching(manual) ?? original[0]
+    ?? matching(automatic) ?? manual[0] ?? automatic[0];
+  if (!selected) {
+    throw new Error("No subtitle languages available for this video.");
+  }
+  return selected;
+}
+
+async function resolveSubtitleLanguage(url: string, language: string, config: Config): Promise<string> {
+  if (language !== "auto") return language;
+  let info: SubtitleMetadata;
+  try {
+    const output = await _spawnPromise("yt-dlp", [
+      ...getGlobalArgs(config),
+      "--no-download-archive", "--no-playlist", "--skip-download",
+      "--no-write-subs", "--no-write-auto-subs", "--dump-json",
+      ...getCookieArgs(config), url
+    ]);
+    info = JSON.parse(output);
+  } catch {
+    throw new Error("Unable to determine subtitle language: yt-dlp metadata lookup failed.");
+  }
+  return selectSubtitleLanguage(info);
+}
+
 type SubtitleKind = "manual" | "automatic";
 type SubtitleLanguage = {
   code: string;
@@ -196,6 +240,7 @@ export async function downloadSubtitles(
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), config.file.tempDirPrefix));
 
   try {
+    language = await resolveSubtitleLanguage(url, language, config);
     await _spawnPromise('yt-dlp', [
       ...getGlobalArgs(config),
       '--no-download-archive',
@@ -280,6 +325,7 @@ export async function downloadTranscript(
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), config.file.tempDirPrefix));
 
   try {
+    language = await resolveSubtitleLanguage(url, language, config);
     await _spawnPromise('yt-dlp', [
       ...getGlobalArgs(config),
       '--no-download-archive',

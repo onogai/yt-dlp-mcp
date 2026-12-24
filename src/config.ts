@@ -101,7 +101,7 @@ const defaultConfig: Config = {
   download: {
     defaultResolution: "720p",
     defaultAudioFormat: "m4a",
-    defaultSubtitleLanguage: "en"
+    defaultSubtitleLanguage: "auto"
   },
   limits: {
     characterLimit: 25000,      // Standard MCP character limit
@@ -254,7 +254,7 @@ function validateConfig(config: Config): void {
   }
 
   // Validate default subtitle language
-  if (!/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/i.test(config.download.defaultSubtitleLanguage)) {
+  if (config.download.defaultSubtitleLanguage !== 'auto' && !/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/i.test(config.download.defaultSubtitleLanguage)) {
     throw new Error('Invalid defaultSubtitleLanguage');
   }
 
