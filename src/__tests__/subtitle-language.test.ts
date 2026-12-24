@@ -15,6 +15,9 @@ describe("automatic subtitle language selection", () => {
   test("uses matching manual subtitles when original captions are absent", () => {
     expect(selectSubtitleLanguage({ language: "fr", subtitles: { en: [], fr: [] }, automatic_captions: { en: [] } })).toBe("fr");
   });
+  test("prefers matching automatic captions over unrelated original tracks", () => {
+    expect(selectSubtitleLanguage({ language: "es", automatic_captions: { "en-orig": [], es: [] } })).toBe("es");
+  });
   test("falls back to an original track when audio language is unknown", () => {
     expect(selectSubtitleLanguage({ automatic_captions: { en: [], "ja-orig": [] } })).toBe("ja-orig");
   });

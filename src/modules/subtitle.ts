@@ -25,8 +25,8 @@ export function selectSubtitleLanguage(info: SubtitleMetadata): string {
     ? codes.find(code => code === audioLanguage || code === audioLanguage + "-orig")
       ?? codes.find(code => code.split("-")[0] === audioLanguage.split("-")[0])
     : undefined;
-  const selected = matching(original) ?? matching(manual) ?? original[0]
-    ?? matching(automatic) ?? manual[0] ?? automatic[0];
+  const selected = matching(original) ?? matching(manual) ?? matching(automatic)
+    ?? original[0] ?? manual[0] ?? automatic[0];
   if (!selected) {
     throw new Error("No subtitle languages available for this video.");
   }
