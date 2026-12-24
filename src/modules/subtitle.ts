@@ -33,13 +33,13 @@ export function selectSubtitleLanguage(info: SubtitleMetadata): string {
   return selected;
 }
 
-async function resolveSubtitleLanguage(url: string, language: string, config: Config): Promise<string> {
-  if (language !== "auto") return language;
+async function resolveSubtitleInput(url: string, language: string, config: Config, tempDir: string): Promise<{ language: string; input: string[] }> {
+  if (language !== "auto") return { language, input: [url] };
   let info: SubtitleMetadata;
   try {
     const output = await _spawnPromise("yt-dlp", [
       ...getGlobalArgs(config),
-      "--no-download-archive", "--no-playlist", "--skip-download",
+      "--no-download-archive", "--no-playlist", "--no-check-formats", "--skip-download",
       "--no-write-subs", "--no-write-auto-subs", "--dump-json",
       ...getCookieArgs(config), url
     ]);
@@ -47,7 +47,10 @@ async function resolveSubtitleLanguage(url: string, language: string, config: Co
   } catch {
     throw new Error("Unable to determine subtitle language: yt-dlp metadata lookup failed.");
   }
-  return selectSubtitleLanguage(info);
+  const selected = selectSubtitleLanguage(info);
+  const infoPath = path.join(tempDir, "info.json");
+  fs.writeFileSync(infoPath, JSON.stringify(info), { mode: 0o600 });
+  return { language: selected, input: ["--load-info-json", infoPath] };
 }
 
 type SubtitleKind = "manual" | "automatic";
@@ -242,10 +245,12 @@ export async function downloadSubtitles(
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), config.file.tempDirPrefix));
 
   try {
-    language = await resolveSubtitleLanguage(url, language, config);
+    const resolved = await resolveSubtitleInput(url, language, config, tempDir);
+    language = resolved.language;
     await _spawnPromise('yt-dlp', [
       ...getGlobalArgs(config),
       '--no-download-archive',
+      '--no-check-formats',
       '--write-sub',
       '--write-auto-sub',
       '--sub-lang', language,
@@ -255,7 +260,7 @@ export async function downloadSubtitles(
       '--skip-download',
       '--output', path.join(tempDir, '%(title)s.%(ext)s'),
       ...getCookieArgs(config),
-      url
+      ...resolved.input
     ]);
 
     const subtitleFiles = fs.readdirSync(tempDir)
@@ -318,10 +323,12 @@ export async function downloadTranscript(
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), config.file.tempDirPrefix));
 
   try {
-    language = await resolveSubtitleLanguage(url, language, config);
+    const resolved = await resolveSubtitleInput(url, language, config, tempDir);
+    language = resolved.language;
     await _spawnPromise('yt-dlp', [
       ...getGlobalArgs(config),
       '--no-download-archive',
+      '--no-check-formats',
       '--skip-download',
       '--write-subs',
       '--write-auto-subs',
@@ -330,7 +337,7 @@ export async function downloadTranscript(
       '--convert-subs', 'srt',
       '--output', path.join(tempDir, 'transcript.%(ext)s'),
       ...getCookieArgs(config),
-      url
+      ...resolved.input
     ]);
 
     const srtFiles = fs.readdirSync(tempDir)
